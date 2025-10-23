@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>Pranayama Timer — 1:4:2 (Nadi Shuddhi)</title>
+<style>
+  :root{
+    --bg:#0c0f12; --fg:#e7eef7; --muted:#9fb3c8;
+    --inhale:#4aa3ff; --hold:#ffc857; --exhale:#57cc99; --alt:#c792ea;
+    --danger:#ff6b6b; --ok:#6ce38a;
+  }
+  html,body{height:100%; margin:0; background:var(--bg); color:var(--fg); font-family:system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;}
+  .wrap{max-width:900px; margin:0 auto; padding:16px 14px 28px;}
+  header{display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin-bottom:10px}
+  h1{font-size:20px; margin:6px 0}
+  .badge{font-size:12px; color:var(--bg); background:var(--muted); padding:2px 8px; border-radius:999px}
+  .grid{display:grid; grid-template-columns:1fr; gap:14px}
+  @media (min-width:850px){ .grid{grid-template-columns: 1.1fr .9fr;} }
+
+  /* Panel */
+  .panel{background:#12161b; border:1px solid #1b2230; border-radius:14px; padding:14px}
+  .panel h2{font-size:14px; margin:0 0 8px; color:var(--muted); font-weight:600; letter-spacing:.3px}
+
+  /* Big display */
+  .big{
+    display:grid; grid-template-columns:auto 1fr; gap:16px; align-items:center;
+  }
+  .ring{
+    width:200px; height:200px; place-self:center; position:relative;
+  }
+  .phase{
+    font-size:18px; letter-spacing:.3px; margin:0 0 6px; color:var(--muted)
+  }
+  .time{font-size:54px; font-variant-numeric:tabular-nums; line-height:1.05; margin:0}
+  .hint{font-size:12px; color:var(--muted)}
+  .nostril{font-size:12px; margin-top:6px}
+  .nostril .chip{display:inline-block; padding:2px 8px; border-radius:999px; border:1px solid #2a3242; margin-right:6px}
+  .nostril .L{color:#b4d3ff; border-color:#39587a}
+  .nostril .R{color:#b6f2d6; border-color:#2a644b}
+
+  /* Controls */
+  .controls{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+  button, select, input{
+    background:#141a21; color:var(--fg); border:1px solid #243142; border-radius:10px; padding:10px 12px; font-size:14px;
+  }
+  button{cursor:pointer}
+  button.primary{background:#1d2a3b; border-color:#2e425c}
+  button.run{background:#19324f; border-color:#2c527d}
+  button.stop{background:#3a1a20; border-color:#6b2e3a}
+  .row{display:flex; gap:8px; flex-wrap:wrap}
+  .field{display:grid; gap:4px; min-width:110px}
+  .field label{font-size:12px; color:var(--muted)}
+  .stack{display:grid; gap:8px}
+  .small{font-size:12px; color:var(--muted)}
+  .ok{color:var(--ok)}
+  .warn{color:var(--danger)}
+
+  /* Toggle */
+  .toggle{display:flex; gap:6px; align-items:center; font-size:13px}
+  .toggle input{transform:scale(1.1)}
+  .savebar{display:flex; gap:8px; flex-wrap:wrap; justify-content:space-between; align-items:center; margin-top:10px}
+  .preset-pill{display:inline-flex; gap:6px; align-items:center; padding:6px 10px; background:#151b23; border:1px solid #223047; border-radius:999px; cursor:pointer}
+  .preset-pill:hover{background:#1a212b}
+  .kbd{font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; background:#0f141b; border:1px solid #2a3342; border-radius:6px; padding:2px 6px}
+  footer{margin-top:16px; color:var(--muted); font-size:12px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px}
+  a{color:#a2d2ff; text-decoration:none}
+  a:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Pranayama Timer <span class="badge">Nadi Shuddhi • 1:4:2</span></h1>
+    <div class="hint">Space: start/pause • R: reset • ←/→: volume • V: vibrate toggle • W: wake-lock</div>
+  </header>
+
+  <div class="grid">
+    <!-- Left: Display -->
+    <section class="panel">
+      <div class="big">
+        <div class="ring">
+          <!-- SVG progress ring -->
+          <svg viewBox="0 0 120 120" width="200" height="200" aria-hidden="true">
+            <defs>
+              <linearGradient id="gInhale" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--inhale)"/><stop offset="1" stop-color="#2b70c9"/></linearGradient>
+              <linearGradient id="gHold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--hold)"/><stop offset="1" stop-color="#d39b2b"/></linearGradient>
+              <linearGradient id="gExhale" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--exhale)"/><stop offset="1" stop-color="#2b8f6c"/></linearGradient>
+            </defs>
+            <circle cx="60" cy="60" r="52" fill="none" stroke="#1e2836" stroke-width="12"/>
+            <circle id="arc" cx="60" cy="60" r="52" fill="none" stroke="url(#gInhale)" stroke-width="12"
+                    stroke-linecap="round" stroke-dasharray="0 999" transform="rotate(-90 60 60)"/>
+            <text id="phaseLabel" x="60" y="58" text-anchor="middle" font-size="10" fill="var(--muted)">inhale</text>
+            <text id="ratioLabel" x="60" y="76" text-anchor="middle" font-size="10" fill="#7aa2d6">1:4:2</text>
+          </svg>
+        </div>
+        <div>
+          <p class="phase" id="phaseText">Inhale</p>
+          <p class="time" id="timer">08.0</p>
+          <div class="nostril" id="nostrilUI">
+            <span class="chip L">Left open</span>
+            <span class="chip R">Right closed</span>
+          </div>
+          <div class="hint" style="margin-top:8px" id="status">Ready</div>
+          <div class="row" style="margin-top:12px">
+            <button id="startBtn" class="run">Start</button>
+            <button id="pauseBtn" class="primary">Pause</button>
+            <button id="resetBtn" class="stop">Reset</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: Controls -->
+    <section class="panel">
+      <h2>Settings</h2>
+      <div class="stack">
+        <div class="row">
+          <div class="field">
+            <label>Ratio (In : Hold : Out)</label>
+            <div class="row">
+              <input id="rIn" type="number" min="0" step="1" value="1" aria-label="Inhale ratio">
+              <input id="rHold" type="number" min="0" step="1" value="4" aria-label="Hold ratio">
+              <input id="rOut" type="number" min="0" step="1" value="2" aria-label="Exhale ratio">
+            </div>
+          </div>
+          <div class="field">
+            <label>Base seconds (× ratio)</label>
+            <input id="baseS" type="number" min="1" step="1" value="8" aria-label="Base seconds">
+          </div>
+          <div class="field">
+            <label>Cycles</label>
+            <input id="cycles" type="number" min="1" step="1" value="6" aria-label="Number of cycles">
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="field">
+            <label>Start nostril</label>
+            <select id="startNostril" aria-label="Start nostril">
+              <option value="left">Left (cooling / ida)</option>
+              <option value="right">Right (warming / pingala)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Volume</label>
+            <input id="vol" type="range" min="0" max="1" step="0.05" value="0.25" aria-label="Volume">
+          </div>
+          <div class="field toggle">
+            <label><input id="vibrate" type="checkbox" checked> Vibrate cues</label>
+            <label style="margin-left:10px"><input id="stealth" type="checkbox"> Stealth (no sound)</label>
+          </div>
+        </div>
+
+        <div class="row">
+          <button id="p_142" class="preset-pill">1:4:2 (Nadi Shuddhi)</button>
+          <button id="p_122" class="preset-pill">1:2:2 (warm-up)</button>
+          <button id="p_box" class="preset-pill">4-4-4 (kid flow)</button>
+          <button id="p_equal" class="preset-pill">Equal 4-0-4</button>
+        </div>
+
+        <div class="savebar">
+          <div class="small">
+            <span>Wake-lock: <span id="wakeStatus" class="warn">off</span></span>
+            • <span>Saved preset slots: <span id="slotsCount">0</span></span>
+          </div>
+          <div class="row">
+            <button id="wakeBtn" class="preset-pill">Toggle wake-lock</button>
+            <button id="saveBtn" class="preset-pill">Save current → slot</button>
+            <button id="loadBtn" class="preset-pill">Load slot</button>
+            <button id="clearBtn" class="preset-pill">Clear slots</button>
+          </div>
+        </div>
+
+        <div class="small">
+          Discreet mode tip: use **thumb + pointer** to alternate nostrils. The UI mirrors which side is open each phase.
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    <div>Built for breath ratios (8-32-16-ready). Keyboard: <span class="kbd">Space</span> start/pause • <span class="kbd">R</span> reset • <span class="kbd">V</span> vibrate • <span class="kbd">W</span> wake-lock</div>
+    <div>All settings persist locally.</div>
+  </footer>
+</div>
+
+<script>
+(function(){
+  // -------- Utilities
+  const $ = s => document.querySelector(s);
+  const arc = $('#arc'), phaseLabel = $('#phaseLabel'), ratioLabel = $('#ratioLabel');
+  const phaseText = $('#phaseText'), timerEl = $('#timer'), status = $('#status'), nostrilUI = $('#nostrilUI');
+  const startBtn = $('#startBtn'), pauseBtn = $('#pauseBtn'), resetBtn = $('#resetBtn');
+  const rIn = $('#rIn'), rHold = $('#rHold'), rOut = $('#rOut'), baseS = $('#baseS'), cycles = $('#cycles');
+  const startNostril = $('#startNostril'), vol = $('#vol'), vibrateChk = $('#vibrate'), stealthChk = $('#stealth');
+  const p142 = $('#p_142'), p122 = $('#p_122'), pbox = $('#p_box'), peq = $('#p_equal');
+  const wakeBtn = $('#wakeBtn'), wakeStatus = $('#wakeStatus');
+  const saveBtn = $('#saveBtn'), loadBtn = $('#loadBtn'), clearBtn = $('#clearBtn'), slotsCount = $('#slotsCount');
+
+  let wakeLock = null;
+  async function toggleWake() {
+    try{
+      if (!('wakeLock' in navigator)) { setStatus('Wake-lock not supported', true); return; }
+      if (wakeLock){ await wakeLock.release(); wakeLock = null; wakeStatus.textContent='off'; wakeStatus.className='warn'; }
+      else {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeStatus.textContent='on'; wakeStatus.className='ok';
+        wakeLock.addEventListener('release', ()=>{ wakeLock=null; wakeStatus.textContent='off'; wakeStatus.className='warn'; });
+      }
+    }catch(e){ setStatus('Wake-lock error: '+e.message, true); }
+  }
+  wakeBtn.addEventListener('click', toggleWake);
+
+  // ---- Sound (WebAudio) + Vibrate
+  const ctx = typeof AudioContext !== 'undefined' ? new AudioContext() : null;
+  function beep(freq=440, ms=140, gain=+vol.value){
+    if(stealthChk.checked || !ctx) return;
+    const g = ctx.createGain(); const o = ctx.createOscillator();
+    o.type='sine'; o.frequency.value=freq; g.gain.value=gain;
+    o.connect(g).connect(ctx.destination); o.start();
+    setTimeout(()=>{o.stop();}, ms);
+  }
+  function vib(pattern){ if(vibrateChk.checked && navigator.vibrate) navigator.vibrate(pattern); }
+
+  // ---- Timer engine
+  const TAU = Math.PI*2; const R = 52; const CIRC = 2*Math.PI*R;
+  arc.setAttribute('stroke-dasharray', `${CIRC} ${CIRC}`);
+
+  let schedule = []; // [{name, dur, nostril}]
+  let running=false, paused=false, rafId=null, startT=0, endT=0, idx=0, cycle=1, totalCycles=6, nostril='left';
+
+  function fmt(t){
+    if (t<0) t=0;
+    const s = t.toFixed(1);
+    return (s.length<4 ? ('0'+s) : s);
+  }
+  function setStatus(msg, warn=false){ status.textContent=msg; status.style.color = warn ? getComputedStyle(document.documentElement).getPropertyValue('--danger') : 'var(--muted)'; }
+
+  function buildSchedule(){
+    const rin=+rIn.value||0, rh=+rHold.value||0, rout=+rOut.value||0;
+    const base=+baseS.value||1; totalCycles=+cycles.value||1;
+    nostril = startNostril.value; // alternates each "Inhale" phase
+    // One full cycle = Inhale (nostril A) -> Hold (both) -> Exhale (nostril B)
+    const phases = [];
+    for (let c=0;c<totalCycles;c++){
+      const a = (c%2===0) ? nostril : (nostril==='left'?'right':'left'); // alternate each cycle start
+      const b = (a==='left')?'right':'left';
+      if (rin>0) phases.push({name:'Inhale', dur:rin*base, nost:a});
+      if (rh>0)  phases.push({name:'Hold',   dur:rh*base, nost:'both'});
+      if (rout>0) phases.push({name:'Exhale', dur:rout*base, nost:b});
+    }
+    schedule = phases;
+    ratioLabel.textContent = `${rin}:${rh}:${rout}`;
+    updateNostrilUI(schedule[0]?.nost||'both');
+    colorPhase(schedule[0]?.name||'Inhale');
+  }
+
+  function colorPhase(name){
+    let col='url(#gInhale)';
+    if (name==='Hold') col='url(#gHold)';
+    if (name==='Exhale') col='url(#gExhale)';
+    arc.setAttribute('stroke', col);
+    phaseLabel.textContent = name.toLowerCase();
+    phaseText.textContent = name;
+  }
+
+  function updateNostrilUI(side){
+    if(side==='both'){ nostrilUI.innerHTML = `<span class="chip L">Left closed</span><span class="chip R">Right closed</span>`; return; }
+    if(side==='left'){ nostrilUI.innerHTML = `<span class="chip L">Left open</span><span class="chip R">Right closed</span>`; return; }
+    if(side==='right'){ nostrilUI.innerHTML = `<span class="chip L">Left closed</span><span class="chip R">Right open</span>`; return; }
+  }
+
+  function startPhase(i){
+    idx=i;
+    if (idx>=schedule.length){ finish(); return; }
+    const ph = schedule[idx];
+    colorPhase(ph.name);
+    updateNostrilUI(ph.nost);
+    startT = performance.now();
+    endT   = startT + ph.dur*1000;
+    // haptic / tone
+    if(ph.name==='Inhale'){ beep(520,140); vib([40]); }
+    if(ph.name==='Hold'){   beep(660,100); vib([20,40,20]); }
+    if(ph.name==='Exhale'){ beep(380,120); vib([60]); }
+    loop();
+  }
+
+  function loop(){
+    if(!running || paused) return;
+    const now = performance.now();
+    const rem = (endT - now)/1000;
+    timerEl.textContent = fmt(rem);
+
+    // progress from 0..1 within this phase
+    const ph = schedule[idx];
+    const dur = ph.dur;
+    const done = Math.min(1, Math.max(0, 1 - rem/dur));
+    arc.setAttribute('stroke-dashoffset', String(CIRC*(1-done)));
+
+    if (rem <= 0.05){
+      // phase complete
+      beep(240,90, +vol.value*0.8);
+      startPhase(idx+1);
+      return;
+    }
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function start(){
+    if(running){ paused=false; loop(); setStatus('Running'); return; }
+    buildSchedule();
+    if(schedule.length===0){ setStatus('Nothing to time — set nonzero ratios.', true); return; }
+    running=true; paused=false; setStatus('Running');
+    if (ctx && ctx.state==='suspended') ctx.resume();
+    startPhase(0);
+  }
+
+  function pause(){
+    if(!running) return;
+    paused = !paused;
+    setStatus(paused?'Paused':'Running');
+    if(!paused){ // resume by recomputing endT based on displayed remaining
+      // use displayed time as rem
+      const rem = parseFloat(timerEl.textContent);
+      endT = performance.now() + rem*1000;
+      loop();
+    }
+  }
+
+  function reset(){
+    running=false; paused=false;
+    cancelAnimationFrame(rafId);
+    buildSchedule();
+    const first = schedule[0];
+    timerEl.textContent = fmt(first?first.dur:0);
+    arc.setAttribute('stroke-dashoffset', String(CIRC));
+    colorPhase(first?first.name:'Inhale');
+    updateNostrilUI(first?first.nost:'both');
+    setStatus('Ready');
+  }
+
+  function finish(){
+    running=false; paused=false;
+    cancelAnimationFrame(rafId);
+    timerEl.textContent='00.0';
+    arc.setAttribute('stroke-dashoffset', String(0));
+    setStatus('Complete ✔');
+    vib([80,60,80]);
+    beep(820,180, +vol.value*0.9);
+  }
+
+  // ---- Presets
+  function applyPreset(r1,r2,r3,base,cyc){
+    rIn.value=r1; rHold.value=r2; rOut.value=r3;
+    if(base) baseS.value=base;
+    if(cyc) cycles.value=cyc;
+    reset();
+  }
+  p142.addEventListener('click',()=>applyPreset(1,4,2,8,6));
+  p122.addEventListener('click',()=>applyPreset(1,2,2,4,6));
+  pbox.addEventListener('click',()=>{ // 4-4-4 kid flow (no hold label)
+    rIn.value=1; rHold.value=1; rOut.value=1; baseS.value=4; cycles.value=8; reset();
+  });
+  peq.addEventListener('click',()=>applyPreset(1,0,1,4,8));
+
+  // ---- Save/Load slots (localStorage)
+  const KEY='prana_timer_slots_v1';
+  function readSlots(){ try{ return JSON.parse(localStorage.getItem(KEY)||'[]'); }catch{ return []; } }
+  function writeSlots(arr){ localStorage.setItem(KEY, JSON.stringify(arr)); slotsCount.textContent = String(arr.length); }
+  slotsCount.textContent = String(readSlots().length);
+
+  saveBtn.addEventListener('click', ()=>{
+    const slot = {
+      r:[+rIn.value,+rHold.value,+rOut.value],
+      base:+baseS.value, cyc:+cycles.value,
+      start:startNostril.value, vol:+vol.value, vib:vibrateChk.checked, stealth:stealthChk.checked,
+      t: Date.now()
+    };
+    const arr = readSlots(); arr.unshift(slot); writeSlots(arr.slice(0,12));
+    setStatus('Saved to slot #1 (keeps last 12).');
+  });
+
+  loadBtn.addEventListener('click', ()=>{
+    const arr = readSlots();
+    if(!arr.length) { setStatus('No saved slots yet.', true); return; }
+    const s = arr[0];
+    rIn.value=s.r[0]; rHold.value=s.r[1]; rOut.value=s.r[2];
+    baseS.value=s.base; cycles.value=s.cyc; startNostril.value=s.start;
+    vol.value=s.vol; vibrateChk.checked=!!s.vib; stealthChk.checked=!!s.stealth;
+    reset(); setStatus('Loaded most recent slot.');
+  });
+  clearBtn.addEventListener('click', ()=>{ writeSlots([]); setStatus('Cleared saved slots.'); });
+
+  // ---- Buttons & Keys
+  startBtn.addEventListener('click', start);
+  pauseBtn.addEventListener('click', pause);
+  resetBtn.addEventListener('click', reset);
+
+  document.addEventListener('keydown', (e)=>{
+    if(e.code==='Space'){ e.preventDefault(); running?pause():start(); }
+    else if(e.key==='r' || e.key==='R'){ reset(); }
+    else if(e.key==='v' || e.key==='V'){ vibrateChk.checked = !vibrateChk.checked; setStatus('Vibrate: '+(vibrateChk.checked?'on':'off')); }
+    else if(e.key==='w' || e.key==='W'){ toggleWake(); }
+    else if(e.key==='ArrowLeft'){ vol.value=Math.max(0, (+vol.value-0.05)).toFixed(2); setStatus('Volume: '+vol.value); }
+    else if(e.key==='ArrowRight'){ vol.value=Math.min(1, (+vol.value+0.05)).toFixed(2); setStatus('Volume: '+vol.value); }
+  });
+
+  // ---- Persist core settings
+  const CORE='prana_timer_core_v1';
+  const coreFields = [rIn,rHold,rOut,baseS,cycles,startNostril,vol,vibrateChk,stealthChk];
+  function saveCore(){
+    const c = {
+      r:[+rIn.value,+rHold.value,+rOut.value],
+      base:+baseS.value, cyc:+cycles.value, start:startNostril.value,
+      vol:+vol.value, vib:vibrateChk.checked, stealth:stealthChk.checked
+    };
+    localStorage.setItem(CORE, JSON.stringify(c));
+  }
+  function loadCore(){
+    try{
+      const c = JSON.parse(localStorage.getItem(CORE)||'');
+      if(!c) return;
+      rIn.value=c.r[0]; rHold.value=c.r[1]; rOut.value=c.r[2];
+      baseS.value=c.base; cycles.value=c.cyc; startNostril.value=c.start;
+      vol.value=c.vol; vibrateChk.checked=c.vib; stealthChk.checked=c.stealth;
+    }catch{}
+  }
+  coreFields.forEach(el=>{
+    el.addEventListener(el.type==='checkbox'?'change':'input', saveCore);
+  });
+
+  // ---- Init
+  loadCore();
+  buildSchedule();
+  reset();
+  setStatus('Ready • Set base seconds to 8 for 8-32-16');
+})();
+</script>
+</body>
+</html>
